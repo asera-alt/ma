@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>영업 실적 관리 시스템</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --bg2: #161922;
+    --bg3: #1e2330;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555c72;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --gold: #f5c842;
+    --gold2: #e8a800;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fb923c;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 10;
+  }
+  .sidebar-logo {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-icon { font-size: 24px; margin-bottom: 6px; }
+  .logo-title { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: 'IBM Plex Mono', monospace; }
+
+  .sidebar-month {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(79,142,247,0.06);
+  }
+  .month-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .month-value { font-size: 18px; font-weight: 700; color: var(--accent); font-family: 'IBM Plex Mono', monospace; }
+
+  .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text2);
+    border: 1px solid transparent;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: rgba(79,142,247,0.12); border-color: rgba(79,142,247,0.25); color: var(--accent); font-weight: 500; }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .sidebar-footer {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Main */
+  .main { margin-left: 220px; flex: 1; padding: 28px 32px; max-width: calc(100% - 220px); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-header { margin-bottom: 24px; }
+  .page-title { font-size: 22px; font-weight: 700; color: var(--text); }
+  .page-sub { font-size: 13px; color: var(--text3); margin-top: 4px; }
+
+  /* Cards */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Metric grid */
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .metric {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+  .metric-value { font-size: 22px; font-weight: 700; color: var(--text); font-family: 'IBM Plex Mono', monospace; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Form elements */
+  label { display: block; font-size: 12px; color: var(--text3); margin-bottom: 5px; margin-top: 14px; letter-spacing: 0.3px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 9px 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Noto Sans KR', sans-serif;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--text3); }
+  select option { background: var(--bg3); }
+
+  /* Buttons */
+  .btn {
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text);
+  }
+  .btn:hover { background: var(--bg3); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3a7bf5; border-color: #3a7bf5; }
+  .btn-danger { color: var(--red); border-color: rgba(248,113,113,0.3); }
+  .btn-danger:hover { background: rgba(248,113,113,0.1); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-gold { background: var(--gold); border-color: var(--gold); color: #1a1400; font-weight: 700; }
+  .btn-gold:hover { background: var(--gold2); border-color: var(--gold2); }
+
+  /* Week grid */
+  .week-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  .week-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .week-card:hover { border-color: var(--border2); }
+  .week-card.selected { border-color: var(--accent); background: rgba(79,142,247,0.1); }
+  .week-card.done { border-color: rgba(52,211,153,0.3); }
+  .week-card-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .week-card-val { font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; }
+  .week-card-check { font-size: 10px; color: var(--green); margin-top: 3px; }
+
+  /* Leaderboard */
+  .lb-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    transition: border-color 0.15s;
+  }
+  .lb-row.rank1 { border-color: rgba(245,200,66,0.4); background: rgba(245,200,66,0.06); }
+  .lb-rank { font-size: 20px; width: 30px; text-align: center; flex-shrink: 0; }
+  .lb-avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex-shrink: 0;
+  }
+  .lb-info { flex: 1; min-width: 0; }
+  .lb-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .lb-dept { font-size: 11px; color: var(--text3); }
+  .lb-bar-wrap { height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .lb-bar { height: 100%; border-radius: 2px; }
+  .lb-amount { text-align: right; flex-shrink: 0; }
+  .lb-sales { font-size: 15px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+  .lb-weeks { font-size: 11px; color: var(--text3); }
+
+  /* Week log */
+  .week-log-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .week-log-row:last-child { border-bottom: none; }
+  .week-log-label { color: var(--text3); width: 60px; flex-shrink: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  .week-log-bar-wrap { flex: 1; height: 12px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .week-log-bar { height: 100%; border-radius: 3px; }
+  .week-log-amt { width: 90px; text-align: right; font-weight: 600; color: var(--text); font-family: 'IBM Plex Mono', monospace; }
+  .week-log-memo { font-size: 11px; color: var(--text3); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border2); color: var(--text3); font-weight: 500; font-size: 12px; }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* Badge */
+  .badge {
+    display: inline-block; font-size: 11px; padding: 3px 8px;
+    border-radius: 4px; font-weight: 600; letter-spacing: 0.3px;
+  }
+  .badge-gold { background: rgba(245,200,66,0.15); color: var(--gold); border: 1px solid rgba(245,200,66,0.3); }
+  .badge-blue { background: rgba(79,142,247,0.15); color: var(--accent); border: 1px solid rgba(79,142,247,0.25); }
+  .badge-green { background: rgba(52,211,153,0.12); color: var(--green); border: 1px solid rgba(52,211,153,0.25); }
+  .badge-admin { background: rgba(124,92,252,0.15); color: var(--accent2); border: 1px solid rgba(124,92,252,0.25); }
+
+  /* Admin tabs */
+  .tab-row { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tab {
+    padding: 7px 16px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text2); font-size: 13px; cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: all 0.15s;
+  }
+  .tab:hover { background: var(--bg3); }
+  .tab.active { background: var(--bg3); border-color: var(--border2); color: var(--text); font-weight: 500; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--bg2); border: 1px solid var(--border2);
+    color: var(--text); padding: 10px 20px; border-radius: var(--radius);
+    font-size: 13px; opacity: 0; transition: opacity 0.25s;
+    pointer-events: none; z-index: 999;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .modal-bg.show { opacity: 1; pointer-events: all; }
+  .modal-box {
+    background: var(--bg2); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 24px; max-width: 340px; width: 90%;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .modal-msg { font-size: 13px; color: var(--text2); margin-bottom: 20px; line-height: 1.6; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Award history */
+  .award-card {
+    background: rgba(245,200,66,0.05); border: 1px solid rgba(245,200,66,0.2);
+    border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .award-icon { font-size: 24px; }
+  .award-info { flex: 1; }
+  .award-name { font-size: 14px; font-weight: 600; }
+  .award-detail { font-size: 12px; color: var(--text3); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Responsive helper */
+  .flex-row { display: flex; gap: 12px; align-items: flex-start; }
+  .flex-row .card { flex: 1; margin-bottom: 0; }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 32px; color: var(--text3); font-size: 13px; }
+
+  @media (max-width: 768px) {
+    .sidebar { width: 60px; }
+    .sidebar-logo, .sidebar-month, .sidebar-footer { display: none; }
+    .nav-item span:not(.nav-icon) { display: none; }
+    .main { margin-left: 60px; padding: 20px 16px; max-width: calc(100% - 60px); }
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+    .week-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🏆</div>
+      <div class="logo-title">영업 실적 관리</div>
+      <div class="logo-sub">Sales Tracker v1.0</div>
+    </div>
+    <div class="sidebar-month">
+      <div class="month-label">Current Month</div>
+      <div class="month-value" id="sidebar-month"></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="switchPage('sales', this)">
+        <span class="nav-icon">📝</span><span>실적 입력</span>
+      </div>
+      <div class="nav-item" onclick="switchPage('rank', this)">
+        <span class="nav-icon">🏅</span><span>월간 랭킹</span>
+      </div>
+      <div class="nav-item" onclick="switchPage('admin', this)">
+        <span class="nav-icon">⚙️</span><span>관리자</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">sales-tracker.local</div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- 실적 입력 -->
+    <div id="page-sales" class="page active">
+      <div class="page-header">
+        <div class="page-title">실적 입력</div>
+        <div class="page-sub">주간 매출을 입력하고 내 현황을 확인하세요</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">영업사원 선택</div>
+        <select id="sel-member" onchange="loadMyData()">
+          <option value="">— 선택하세요 —</option>
+        </select>
+      </div>
+
+      <div id="input-area" style="display:none">
+        <div class="flex-row">
+          <div class="card" style="flex:1.2">
+            <div class="card-title">주차 선택 &amp; 매출 입력</div>
+            <div class="week-grid" id="week-grid"></div>
+            <label>매출액 (만원)</label>
+            <input type="number" id="inp-amount" placeholder="예: 850" min="0" step="10"/>
+            <label>메모 (선택)</label>
+            <input type="text" id="inp-memo" placeholder="예: A사 계약 체결" maxlength="50"/>
+            <div style="margin-top:16px;display:flex;gap:8px">
+              <button class="btn btn-primary" onclick="submitSales()" style="flex:1">실적 등록 / 수정</button>
+              <button class="btn" onclick="clearInput()">초기화</button>
+            </div>
+          </div>
+          <div class="card" style="flex:1">
+            <div class="card-title">내 이달 현황</div>
+            <div id="my-summary"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 월간 랭킹 -->
+    <div id="page-rank" class="page">
+      <div class="page-header">
+        <div class="page-title">월간 랭킹</div>
+        <div class="page-sub">이달의 영업 실적 순위 · <span id="rank-month-label"></span></div>
+      </div>
+      <div class="metric-grid" id="rank-metrics"></div>
+      <div class="card">
+        <div class="card-title">순위표</div>
+        <div id="leaderboard"></div>
+      </div>
+    </div>
+
+    <!-- 관리자 -->
+    <div id="page-admin" class="page">
+      <div class="page-header">
+        <div class="page-title">관리자 패널 <span class="badge badge-admin">ADMIN</span></div>
+        <div class="page-sub">팀원, 실적 데이터, 포상을 관리하세요</div>
+      </div>
+      <div class="card">
+        <div class="tab-row">
+          <button class="tab active" onclick="adminTab('members',this)">팀원 관리</button>
+          <button class="tab" onclick="adminTab('data',this)">전체 실적</button>
+          <button class="tab" onclick="adminTab('award',this)">포상 관리</button>
+        </div>
+        <div id="admin-content"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Confirm Modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-msg" id="modal-msg"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" id="modal-ok">확인</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#4f8ef7','#34d399','#f5c842','#fb923c','#c084fc','#f472b6','#38bdf8','#a3e635'];
+
+const now = new Date();
+const curYear = now.getFullYear();
+const curMon  = now.getMonth();
+const curMonthStr = `${curYear}-${String(curMon+1).padStart(2,'0')}`;
+const MONTH_KO = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+document.getElementById('sidebar-month').textContent = `${curYear}.${String(curMon+1).padStart(2,'0')}`;
+document.getElementById('rank-month-label').textContent = MONTH_KO[curMon];
+
+// ── State ──────────────────────────────────────────────────────────────────
+let S = {
+  members: [
+    {id:1, name:'김민준', dept:'서울팀', color:COLORS[0]},
+    {id:2, name:'이서연', dept:'서울팀', color:COLORS[1]},
+    {id:3, name:'박지훈', dept:'부산팀', color:COLORS[2]},
+    {id:4, name:'최지아', dept:'부산팀', color:COLORS[3]},
+    {id:5, name:'정현우', dept:'대구팀', color:COLORS[4]},
+  ],
+  records: [
+    {id:101, memberId:1, week:'W14', amount:820,  memo:'B사 계약 체결', month:curMonthStr},
+    {id:102, memberId:2, week:'W14', amount:1150, memo:'C사 갱신',      month:curMonthStr},
+    {id:103, memberId:3, week:'W14', amount:670,  memo:'',              month:curMonthStr},
+    {id:104, memberId:4, week:'W14', amount:940,  memo:'D사 신규',      month:curMonthStr},
+    {id:105, memberId:5, week:'W14', amount:560,  memo:'',              month:curMonthStr},
+    {id:106, memberId:1, week:'W13', amount:780,  memo:'',              month:curMonthStr},
+    {id:107, memberId:2, week:'W13', amount:990,  memo:'A사 프레젠테이션', month:curMonthStr},
+    {id:108, memberId:3, week:'W13', amount:430,  memo:'',              month:curMonthStr},
+    {id:109, memberId:4, week:'W13', amount:810,  memo:'E사 미팅',      month:curMonthStr},
+    {id:110, memberId:1, week:'W12', amount:690,  memo:'',              month:curMonthStr},
+    {id:111, memberId:2, week:'W12', amount:870,  memo:'',              month:curMonthStr},
+  ],
+  awards: [
+    {month:'2025-03', winnerId:2, prize:'치킨쿠폰 2만원권', note:'3월 최다 실적 수상'}
+  ],
+  nextId: 200,
+  adminTab: 'members'
+};
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function getWeekNum(d) {
+  const jan1 = new Date(d.getFullYear(),0,1);
+  return Math.ceil((((d-jan1)/86400000)+jan1.getDay()+1)/7);
+}
+function curWeekKey() { return 'W'+getWeekNum(now); }
+function getMonthWeeks() {
+  const weeks = [];
+  for(let w=1;w<=4;w++) {
+    const d = new Date(curYear, curMon, 1+(w-1)*7);
+    const key = 'W'+getWeekNum(d);
+    weeks.push({label:`${w}주차`, key, isCur: key===curWeekKey()});
+  }
+  return weeks;
+}
+function memberTotal(id, month) {
+  return S.records.filter(r=>r.memberId===id&&r.month===month).reduce((s,r)=>s+r.amount,0);
+}
+function fmt(n) { return n.toLocaleString()+'만'; }
+function initials(name) { return name.slice(0,2); }
+
+// ── Toast & Modal ──────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2400);
+}
+function openModal(title,msg,cb) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').textContent   = msg;
+  document.getElementById('modal-ok').onclick = ()=>{ closeModal(); cb&&cb(); };
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+function switchPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  if(name==='rank') renderRank();
+  if(name==='admin') renderAdmin();
+}
+
+// ── Select populate ────────────────────────────────────────────────────────
+function populateMembers() {
+  const sel = document.getElementById('sel-member');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— 선택하세요 —</option>';
+  S.members.forEach(m=>{
+    sel.innerHTML += `<option value="${m.id}">${m.name} (${m.dept})</option>`;
+  });
+  if(cur) sel.value=cur;
+}
+populateMembers();
+
+// ── Sales Input ────────────────────────────────────────────────────────────
+let selectedWeek = curWeekKey();
+
+function loadMyData() {
+  const mid = parseInt(document.getElementById('sel-member').value);
+  const area = document.getElementById('input-area');
+  if(!mid) { area.style.display='none'; return; }
+  area.style.display='block';
+  renderWeekGrid(mid);
+  renderMySummary(mid);
+}
+
+function renderWeekGrid(mid) {
+  const weeks = getMonthWeeks();
+  const g = document.getElementById('week-grid');
+  g.innerHTML = '';
+  weeks.forEach(({label,key,isCur})=>{
+    const rec = S.records.find(r=>r.memberId===mid&&r.week===key&&r.month===curMonthStr);
+    const done = !!rec;
+    const sel  = key===selectedWeek;
+    g.innerHTML += `
+      <div class="week-card${sel?' selected':''}${done?' done':''}" onclick="selectWeek('${key}',${mid})">
+        <div class="week-card-label">${label}${isCur?' ★':''}</div>
+        <div class="week-card-val" style="color:${done?'#34d399':'var(--text3)'}">
+          ${done ? fmt(rec.amount) : '—'}
+        </div>
+        ${done?`<div class="week-card-check">✓ 등록됨</div>`:''}
+      </div>`;
+  });
+}
+
+function selectWeek(key, mid) {
+  selectedWeek = key;
+  const rec = S.records.find(r=>r.memberId===mid&&r.week===key&&r.month===curMonthStr);
+  document.getElementById('inp-amount').value = rec ? rec.amount : '';
+  document.getElementById('inp-memo').value   = rec ? rec.memo   : '';
+  renderWeekGrid(mid);
+}
+
+function clearInput() {
+  document.getElementById('inp-amount').value = '';
+  document.getElementById('inp-memo').value   = '';
+}
+
+function submitSales() {
+  const mid = parseInt(document.getElementById('sel-member').value);
+  const amt = parseInt(document.getElementById('inp-amount').value);
+  const memo= document.getElementById('inp-memo').value.trim();
+  if(!mid)           { showToast('⚠ 영업사원을 선택해 주세요'); return; }
+  if(isNaN(amt)||amt<0){ showToast('⚠ 올바른 금액을 입력해 주세요'); return; }
+  const existing = S.records.find(r=>r.memberId===mid&&r.week===selectedWeek&&r.month===curMonthStr);
+  if(existing) {
+    openModal('실적 수정','이미 등록된 주차입니다. 수정하시겠습니까?',()=>{
+      existing.amount=amt; existing.memo=memo;
+      showToast('✅ 실적이 수정되었습니다');
+      loadMyData();
+    });
+  } else {
+    S.records.push({id:S.nextId++, memberId:mid, week:selectedWeek, amount:amt, memo, month:curMonthStr});
+    showToast('🎉 실적이 등록되었습니다!');
+    loadMyData();
+  }
+}
+
+function renderMySummary(mid) {
+  const recs  = S.records.filter(r=>r.memberId===mid&&r.month===curMonthStr)
+                         .sort((a,b)=>a.week.localeCompare(b.week));
+  const total = recs.reduce((s,r)=>s+r.amount,0);
+  const allT  = S.members.map(m=>memberTotal(m.id,curMonthStr));
+  const maxT  = Math.max(...allT,1);
+  const myRank= allT.filter(t=>t>total).length+1;
+  const m     = S.members.find(m=>m.id===mid);
+
+  let html = `
+    <div class="metric-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="metric">
+        <div class="metric-label">이달 누적</div>
+        <div class="metric-value">${fmt(total)}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">현재 순위</div>
+        <div class="metric-value">${myRank}위</div>
+        <div class="metric-sub">/ ${S.members.length}명</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">입력 주차</div>
+        <div class="metric-value">${recs.length}주</div>
+      </div>
+    </div>
+    <div style="margin-top:4px">`;
+
+  getMonthWeeks().forEach(({label,key})=>{
+    const r = recs.find(rec=>rec.week===key);
+    const bar = r ? Math.round((r.amount/maxT)*100) : 0;
+    html += `
+      <div class="week-log-row">
+        <span class="week-log-label">${label}</span>
+        <div class="week-log-bar-wrap">
+          <div class="week-log-bar" style="width:${bar}%;background:${m.color}"></div>
+        </div>
+        <span class="week-log-amt">${r?fmt(r.amount):'—'}</span>
+        <span class="week-log-memo">${r&&r.memo?r.memo:''}</span>
+      </div>`;
+  });
+  html += '</div>';
+  document.getElementById('my-summary').innerHTML = html;
+}
+
+// ── Rank ───────────────────────────────────────────────────────────────────
+function renderRank() {
+  const sorted = S.members
+    .map(m=>({...m, total:memberTotal(m.id,curMonthStr),
+              weeks:S.records.filter(r=>r.memberId===m.id&&r.month===curMonthStr).length}))
+    .sort((a,b)=>b.total-a.total);
+  const maxT = sorted[0]?.total||1;
+  const grandTotal = sorted.reduce((s,m)=>s+m.total,0);
+
+  document.getElementById('rank-metrics').innerHTML = `
+    <div class="metric">
+      <div class="metric-label">팀 누적 매출</div>
+      <div class="metric-value" style="font-size:18px">${fmt(grandTotal)}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">🥇 1위</div>
+      <div class="metric-value" style="font-size:16px">${sorted[0]?.name||'—'}</div>
+      <div class="metric-sub">${sorted[0]?fmt(sorted[0].total):''}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">이달의 포상</div>
+      <div class="metric-value" style="font-size:16px">🍗 치킨쿠폰</div>
+    </div>`;
+
+  const lb = document.getElementById('leaderboard');
+  if(!sorted.length) { lb.innerHTML='<div class="empty">데이터가 없습니다</div>'; return; }
+  lb.innerHTML = sorted.map((m,i)=>{
+    const rank = i+1;
+    const icon = rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':rank;
+    const pct  = Math.round((m.total/maxT)*100);
+    return `
+      <div class="lb-row${rank===1?' rank1':''}">
+        <div class="lb-rank">${icon}</div>
+        <div class="lb-avatar" style="background:${m.color}22;color:${m.color}">${initials(m.name)}</div>
+        <div class="lb-info">
+          <div class="lb-name">${m.name} <span style="font-size:11px;color:var(--text3);font-weight:400">${m.dept}</span></div>
+          <div class="lb-bar-wrap"><div class="lb-bar" style="width:${pct}%;background:${m.color}"></div></div>
+        </div>
+        <div class="lb-amount">
+          <div class="lb-sales" style="color:${rank===1?'var(--gold)':'var(--text)'}">${fmt(m.total)}</div>
+          <div class="lb-weeks">${m.weeks}주 입력</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Admin ──────────────────────────────────────────────────────────────────
+function adminTab(tab,el) {
+  S.adminTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderAdmin();
+}
+function renderAdmin() {
+  const c = document.getElementById('admin-content');
+  if(S.adminTab==='members') {
+    const sorted = S.members.map(m=>({...m,total:memberTotal(m.id,curMonthStr)})).sort((a,b)=>b.total-a.total);
+    let html = `
+      <table class="data-table">
+        <thead><tr><th>이름</th><th>소속</th><th>이달 매출</th><th>순위</th><th style="width:80px"></th></tr></thead>
+        <tbody>`;
+    sorted.forEach((m,i)=>{
+      html += `<tr>
+        <td><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:${m.color}22;color:${m.color};align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-right:8px">${initials(m.name)}</span>${m.name}</td>
+        <td>${m.dept}</td>
+        <td><span style="font-family:'IBM Plex Mono',monospace;font-weight:600">${fmt(m.total)}</span></td>
+        <td>${i+1}위</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteMember(${m.id})">삭제</button></td>
+      </tr>`;
+    });
+    html += `</tbody></table>
+      <hr class="divider"/>
+      <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px">팀원 추가</div>
+      <div style="display:flex;gap:8px">
+        <input id="new-name" placeholder="이름" style="flex:1"/>
+        <input id="new-dept" placeholder="소속팀" style="flex:1"/>
+        <button class="btn btn-primary" onclick="addMember()">추가</button>
+      </div>`;
+    c.innerHTML = html;
+
+  } else if(S.adminTab==='data') {
+    const recs = [...S.records].sort((a,b)=>b.id-a.id);
+    let html = `
+      <table class="data-table">
+        <thead><tr><th>이름</th><th>소속</th><th>주차</th><th>매출</th><th>메모</th><th style="width:80px"></th></tr></thead>
+        <tbody>`;
+    if(!recs.length) html += `<tr><td colspan="6"><div class="empty">데이터가 없습니다</div></td></tr>`;
+    recs.forEach(r=>{
+      const m = S.members.find(m=>m.id===r.memberId);
+      if(!m) return;
+      html += `<tr>
+        <td>${m.name}</td>
+        <td style="color:var(--text3)">${m.dept}</td>
+        <td><span class="badge badge-blue" style="font-family:'IBM Plex Mono',monospace">${r.week}</span></td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-weight:600">${fmt(r.amount)}</td>
+        <td style="color:var(--text3)">${r.memo||'—'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">삭제</button></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    c.innerHTML = html;
+
+  } else {
+    const sorted = S.members.map(m=>({...m,total:memberTotal(m.id,curMonthStr)})).sort((a,b)=>b.total-a.total);
+    const winner = sorted[0];
+    let html = `
+      <div class="award-card" style="margin-bottom:16px">
+        <div class="award-icon">🎯</div>
+        <div class="award-info">
+          <div class="award-name">${MONTH_KO[curMon]} 현재 1위: ${winner?.name||'—'}</div>
+          <div class="award-detail">${winner?fmt(winner.total)+' 달성':''}</div>
+        </div>
+      </div>
+      <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px">포상 등록</div>
+      <label style="margin-top:0">수상자</label>
+      <select id="award-member">`;
+    sorted.forEach(m=>{html+=`<option value="${m.id}">${m.name} — ${fmt(m.total)}</option>`;});
+    html += `</select>
+      <label>포상 내용</label>
+      <input id="award-prize" value="치킨쿠폰 2만원권"/>
+      <label>메모</label>
+      <input id="award-note" placeholder="예: 4월 최다 실적 수상"/>
+      <div style="margin-top:14px">
+        <button class="btn btn-gold" onclick="addAward()" style="width:100%">🏆 포상 등록</button>
+      </div>
+      <hr class="divider"/>
+      <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px">포상 이력</div>`;
+    if(!S.awards.length) html+='<div class="empty">포상 이력이 없습니다</div>';
+    S.awards.forEach(a=>{
+      const m = S.members.find(m=>m.id===a.winnerId);
+      html += `
+        <div class="award-card">
+          <div class="award-icon">🍗</div>
+          <div class="award-info">
+            <div class="award-name">${m?.name||'—'} <span class="badge badge-gold">${a.prize}</span></div>
+            <div class="award-detail">${a.month} · ${a.note||''}</div>
+          </div>
+        </div>`;
+    });
+    c.innerHTML = html;
+  }
+}
+
+function addMember() {
+  const name = document.getElementById('new-name').value.trim();
+  const dept = document.getElementById('new-dept').value.trim();
+  if(!name||!dept) { showToast('⚠ 이름과 소속팀을 입력해 주세요'); return; }
+  S.members.push({id:S.nextId++, name, dept, color:COLORS[S.members.length%COLORS.length]});
+  showToast(`✅ ${name}님이 추가되었습니다`);
+  populateMembers(); renderAdmin();
+}
+function deleteMember(id) {
+  const m = S.members.find(m=>m.id===id);
+  openModal('팀원 삭제',`${m?.name}님을 삭제하면 관련 실적도 모두 삭제됩니다. 계속하시겠습니까?`,()=>{
+    S.members = S.members.filter(m=>m.id!==id);
+    S.records = S.records.filter(r=>r.memberId!==id);
+    showToast('삭제되었습니다');
+    populateMembers(); renderAdmin();
+  });
+}
+function deleteRecord(id) {
+  openModal('실적 삭제','이 실적 데이터를 삭제하시겠습니까?',()=>{
+    S.records = S.records.filter(r=>r.id!==id);
+    showToast('삭제되었습니다'); renderAdmin();
+  });
+}
+function addAward() {
+  const winnerId = parseInt(document.getElementById('award-member').value);
+  const prize    = document.getElementById('award-prize').value.trim();
+  const note     = document.getElementById('award-note').value.trim();
+  if(!prize) { showToast('⚠ 포상 내용을 입력해 주세요'); return; }
+  S.awards.unshift({month:curMonthStr, winnerId, prize, note});
+  showToast('🎉 포상이 등록되었습니다!'); renderAdmin();
+}
+
+// init admin
+renderAdmin();
+</script>
+</body>
+</html>
